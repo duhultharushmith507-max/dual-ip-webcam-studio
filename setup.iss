@@ -1,5 +1,5 @@
 #define MyAppName "Dual IP Webcam Studio"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.4.1"
 #define MyAppPublisher "Duhul Tharushmith"
 #define MyAppExeName "ip_webcam_studio.exe"
 

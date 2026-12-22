@@ -13,7 +13,7 @@ import cv2
 from PIL import Image, ImageTk
 
 APP_TITLE = "Dual IP Webcam Studio"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 LOGO_FILENAME = "cl_logo.png"
 DEFAULT_CAM_1_IP = "192.168.1.106:8080"
 DEFAULT_CAM_2_IP = "192.168.1.107:8080"
@@ -23,6 +23,29 @@ SPEED_OPTIONS = ["0.05x", "0.1x", "0.25x", "0.5x", "1.0x", "1.5x", "2.0x"]
 def resource_path(relative_path: str) -> str:
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, relative_path)
+
+
+def get_default_save_dir() -> str:
+    """Resolve a writable recordings folder across different Windows PCs/profiles."""
+    candidates = [
+        os.path.join(os.path.expanduser("~"), "Videos", "DualIPWebcamStudio"),
+        os.path.join(os.path.expanduser("~"), "Documents", "DualIPWebcamStudio"),
+        os.path.join(os.environ.get("USERPROFILE", ""), "Videos", "DualIPWebcamStudio"),
+        os.path.join(tempfile.gettempdir(), "DualIPWebcamStudio"),
+    ]
+    for path in candidates:
+        if not path:
+            continue
+        try:
+            os.makedirs(path, exist_ok=True)
+            test_file = os.path.join(path, ".write_test")
+            with open(test_file, "w", encoding="utf-8") as f:
+                f.write("ok")
+            os.remove(test_file)
+            return path
+        except Exception:
+            continue
+    return os.getcwd()
 
 
 def load_logo_photo(max_size):
@@ -315,8 +338,7 @@ class FullscreenViewer:
             relief=tk.FLAT,
             padx=12,
             pady=4,
-        )
-        self.btn_fs_play.pack(side=tk.LEFT, padx=2)
+        ).pack(side=tk.LEFT, padx=2)
 
         tk.Button(
             btn_row,
@@ -1536,8 +1558,7 @@ class DualIPWebcamApp:
         self.root.configure(bg="#121212")
         self.root.geometry("1340x820")
 
-        save_dir = os.path.join(os.path.expanduser("~"), "Videos", "DualIPWebcamStudio")
-        os.makedirs(save_dir, exist_ok=True)
+        save_dir = get_default_save_dir()
         self.save_dir = save_dir
         self.auto_pair_cam2 = True
         self._pairing_guard = False
@@ -1800,10 +1821,10 @@ class DualIPWebcamApp:
 
         tk.Label(
             bottom_dock,
-            text="Tip: Cam 1 Live auto-opens Cam 2",
+            text=f"Save Dir: {save_dir}",
             fg="#9e9e9e",
             bg="#181818",
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
         ).pack(side=tk.RIGHT)
 
         self.dual_fs = None
@@ -1882,10 +1903,11 @@ class DualIPWebcamApp:
                         pos = s.scrub_live_index if s.scrubbing_live else total - 1
                         ratios.append(pos / (total - 1))
             if ratios:
-                avg_permille = int((sum(ratios) / len(ratios)) * 1000)
+                avg_ratio = sum(ratios) / len(ratios)
+                avg_permille = int(avg_ratio * 1000)
                 if int(self.both_scale.get()) != avg_permille:
                     self.both_scale.set(avg_permille)
-                self.both_time_lbl.config(text=f"SYNC {int((sum(ratios)/len(ratios))*100):02d}%")
+                self.both_time_lbl.config(text=f"SYNC {int(avg_ratio * 100):02d}%")
         self._schedule_both_sync()
 
     def set_status(self, msg: str, color: str = "#90caf9"):
